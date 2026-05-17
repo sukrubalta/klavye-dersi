@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>👨‍🏫 Klavye Otomasyonu - Öğretmen Komuta & Yönetim Merkezi</title>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background-color: #f1f5f9; margin: 0; padding: 20px; color: #1e293b; }
+    .yonetim-kapsayici { max-width: 1300px; margin: 0 auto; background: white; padding: 30px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); display: none; }
+    
+    .giris-kapsayici { max-width: 400px; margin: 100px auto; background: white; padding: 40px; border-radius: 16px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center; }
+    
+    h2, h3 { margin-top: 0; color: #0f172a; }
+    .izgara { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-bottom: 25px; }
+    .kart { background: #f8fafc; border: 1px solid #e2e8f0; padding: 20px; border-radius: 12px; }
+    .form-grup { margin-bottom: 15px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; color: #334155; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; box-sizing: border-box; }
+    textarea { resize: vertical; font-family: monospace; font-size: 1.1rem; }
+    
+    .sekme-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+    .sekme-buton { background: #e2e8f0; color: #475569; padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .sekme-buton.aktif { background: #2563eb; color: white; }
+
+    button { padding: 11px 18px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: all 0.2s; font-size: 0.95rem; }
+    .btn-mavi { background: #2563eb; color: white; }
+    .btn-yesil { background: #10b981; color: white; }
+    .btn-turuncu { background: #ea580c; color: white; }
+    .btn-kirmizi { background: #ef4444; color: white; }
+    .btn-gri { background: #64748b; color: white; }
+    .btn-altin { background: #d97706; color: white; }
+    
+    .canli-panel { margin-top: 30px; background: #fff; border: 2px solid #3b82f6; border-radius: 12px; padding: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; text-align: left; }
+    th, td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f1f5f9; color: #475569; font-weight: 600; }
+    tr:hover { background: #f8fafc; }
+    .alarm { background-color: #fee2e2 !important; color: #991b1b; font-weight: bold; }
+    .durum-etiket { padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; }
+    .st-bekliyor { background: #e2e8f0; color: #475569; }
+    .st-aktif { background: #dbeafe; color: #1e40af; }
+    .st-bitti { background: #d1fae5; color: #065f46; }
+    .st-cikis { background: #fef3c7; color: #92400e; }
+    
+    .panel-kronometre { font-size: 1.3rem; font-weight: bold; color: #facc15; text-align: center; margin-top: 10px; background: #1e293b; padding: 8px; border-radius: 4px; }
+    
+    .yonetim-listesi { max-height: 250px; overflow-y: auto; background: white; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; margin-top: 10px; }
+    .yonetim-satir { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #f1f5f9; }
+    .yonetim-satir:hover { background: #f8fafc; }
+    
+    .chk-ogr { transform: scale(1.3); margin-right: 10px; cursor: pointer; }
+    .admin-sekme { background: #facc15 !important; color: #000 !important; border: 2px solid #ca8a04; display: none; }
+    .admin-sekme.aktif { background: #ca8a04 !important; color: #fff !important; }
+  </style>
+</head>
+<body>
+
+<div id="ekran-auth" class="giris-kapsayici">
+  <span style="font-size: 3.5rem;">🔐</span>
+  <h2 style="margin: 15px 0 5px 0;">Öğretmen Girişi</h2>
+  <p style="color:#64748b; font-size:0.9rem; margin-bottom:25px;">Kullanıcı adınızı ve şifrenizi giriniz.</p>
+  <div class="form-grup">
+    <input type="text" id="txt-auth-kullanici" placeholder="Kullanıcı Adı" style="text-align: center; font-size: 1.1rem; margin-bottom:10px;">
+    <input type="password" id="txt-auth-sifre" placeholder="Sistem Şifresi" style="text-align: center; font-size: 1.1rem; letter-spacing: 2px;" onkeydown="sifreEnterKontrol(event)">
+  </div>
+  <button class="btn-mavi" style="width:100%; padding:12px;" onclick="sistemeGirisYap()">Sistemi Aç</button>
+  <p id="lbl-auth-hata" style="color:#ef4444; font-weight:bold; margin-top:15px; display:none;">⚠️ Hatalı Kullanıcı Adı veya Şifre!</p>
+</div>
+
+<div id="ana-panel-ara_yuzu" class="yonetim-kapsayici">
+  
+  <div class="sekme-bar">
+    <button id="btn-sekme-ana" class="sekme-buton aktif" onclick="sekmeDegistir('ana')">📡 Canlı Komuta Merkezi</button>
+    <button id="btn-sekme-veri" class="sekme-buton" onclick="sekmeDegistir('veri')">🗂️ Sınıf & Arşiv Yönetimi</button>
+    <button id="btn-sekme-metin" class="sekme-buton" onclick="sekmeDegistir('metin')">📚 Metin Havuzu</button>
+    <!-- 👑 YENİLİK: ZÜMRE BAŞKANI ÖZEL SEKME -->
+    <button id="btn-sekme-admin" class="sekme-buton admin-sekme" onclick="sekmeDegistir('admin')">👑 Öğretmen / Zümre Yönetimi</button>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- SEKME 1: CANLI SINAV VE KOMUTA MERKEZİ -->
+  <!-- ========================================== -->
+  <div id="panel-sekme-icerik-ana">
+    <div class="izgara">
+      <div class="kart">
+        <h3 style="color:#10b981;">📋 Aktif Sınav Kurulumu</h3>
+        <div class="form-grup"><label>Sınıf:</label><select id="cmb-sinif" onchange="grupListesiniGuncelle()"></select></div>
+        <div class="form-grup"><label>Grup:</label><select id="cmb-grup"><option value="TÜMÜ">TÜMÜ (Tüm Sınıf)</option></select></div>
+        <div class="form-grup"><label>Tarih:</label><input type="text" id="txt-tarih"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+          <div><label>Süre (Sn):</label><input type="number" id="txt-sure" value="180"></div>
+          <div><label>Hata Cezası:</label><input type="number" id="txt-ceza" value="0"></div>
+        </div>
+        <div class="panel-kronometre" id="lbl-panel-kronometre">Kalan Süre: Beklemede</div>
+      </div>
+
+      <div class="kart">
+        <h3 style="color:#3b82f6;">📝 Metin ve Akış Yönetimi</h3>
+        <div class="form-grup">
+          <label>Havuzdan Metin Seçin:</label>
+          <select id="cmb-aktif-metin" onchange="aktifMetinOnizle()"><option value="">-- Havuz Yükleniyor --</option></select>
+        </div>
+        <div class="form-grup">
+          <div id="div-metin-onizleme" style="background:#1e293b; color:#cbd5e1; padding:10px; border-radius:6px; max-height:80px; overflow-y:auto; font-size:0.85rem;">Metin seçilmedi.</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top:10px;">
+          <button class="btn-turuncu" onclick="alistirmaModunuAc()" style="flex:1;">🎯 Alıştırma Modu</button>
+          <button class="btn-yesil" id="btn-ana-baslat" onclick="sinaviBaslat()" style="flex:1.5;">🚀 Sınavı Başlat</button>
+          <button class="btn-kirmizi" onclick="sinaviDurdur()" style="flex:1;">🛑 Durdur</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top:10px;">
+          <button class="btn-altin" onclick="resmiWordTutanakUret()" style="flex:2;">📝 Word Tutanağı İndir</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CANLI TAKİP TABLOSU -->
+    <div class="canli-panel">
+      <h3 style="margin:0 0 15px 0; color:#2563eb;">📡 Canlı İzleme Masası (<span id="lbl-mod-adi">BEKLEMEDE</span>)</h3>
+      <table>
+        <thead>
+          <tr><th>Öğrenci Adı Soyadı</th><th>Sınıfı</th><th>Grubu</th><th>Anlık Durumu</th><th>1. Hak Skoru</th><th>2. Hak Skoru</th><th>Resmi Net</th><th>🔒 Siber Takip</th></tr>
+        </thead>
+        <tbody id="canli-tablo-vucut">
+          <tr><td colspan="8" style="text-align:center; color:#94a3b8;">Bağlantı dinleniyor...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- SEKME 2: SINIF, ÖĞRENCİ VE ARŞİV YÖNETİMİ -->
+  <!-- ========================================== -->
+  <div id="panel-sekme-icerik-veri" style="display:none;">
+    <div class="izgara">
+      
+      <!-- SOL TARAF: EKLEME İŞLEMLERİ VE ARŞİV TEMİZLİĞİ -->
+      <div style="display:flex; flex-direction:column; gap:20px;">
+        <div class="kart">
+          <h3 style="color:#10b981;">📂 Sınıf Listesi Yükle (.txt)</h3>
+          <input type="file" id="dosya" accept=".txt" onchange="dosyaOku(event)" style="margin-bottom:10px;">
+          <div id="durum-txt" style="color:#10b981; font-weight:bold; font-size:0.85rem;"></div>
+        </div>
+
+        <div class="kart">
+          <h3 style="color:#3b82f6;">➕ Tekil Öğrenci Ekle</h3>
+          <input type="text" id="txt-yonetim-sinif" placeholder="Sınıf (Örn: 11-A)" style="margin-bottom:10px;">
+          <input type="text" id="txt-yonetim-ogrenci" placeholder="Öğrenci Adı Soyadı" style="margin-bottom:10px;">
+          <button class="btn-mavi" style="width:100%;" onclick="ogrenciEkle()">Sisteme Ekle</button>
+        </div>
+
+        <!-- 🗄️ YENİLİK: ARŞİV SİLME MASASI -->
+        <div class="kart" style="border: 2px dashed #ef4444;">
+          <h3 style="color:#ef4444; margin-top:0;">🗄️ Eski Sınav Arşivini Temizle</h3>
+          <p style="font-size:0.85rem; color:#64748b;">Geçmiş sınav verilerini kalıcı olarak silmek için Sınıf ve Tarih seçin.</p>
+          <select id="cmb-arsiv-sil-sinif" onchange="arsivSilTarihDoldur()" style="margin-bottom:10px;"></select>
+          <select id="cmb-arsiv-sil-tarih" style="margin-bottom:10px;"></select>
+          <button class="btn-kirmizi" style="width:100%;" onclick="seciliArsiviKaliciSil()">🗑️ Seçili Arşivi Kalıcı Sil</button>
+        </div>
+      </div>
+
+      <!-- SAĞ TARAF: GRUP BÖLME MASASI -->
+      <div class="kart">
+        <h3 style="color:#ea580c;">👥 Sınıf Listesi ve Grup Bölme Masası</h3>
+        <select id="cmb-yonetim-liste-sinif" onchange="yonetimListesiniDoldur()" style="margin-bottom:10px;"></select>
+        
+        <div style="background:#f1f5f9; padding:10px; border-radius:8px; border:1px solid #cbd5e1; display:flex; gap:10px; align-items:center;">
+           <span style="font-weight:bold; font-size:0.9rem; color:#334155;">İşaretli Öğrencileri:</span>
+           <button class="btn-mavi" style="padding:6px 12px; font-size:0.85rem;" onclick="secililereGrupAta('Grup 1')">Grup 1 Yap</button>
+           <button class="btn-turuncu" style="padding:6px 12px; font-size:0.85rem;" onclick="secililereGrupAta('Grup 2')">Grup 2 Yap</button>
+           <button class="btn-gri" style="padding:6px 12px; font-size:0.85rem;" onclick="secililereGrupAta('TÜMÜ')">Gruptan Çıkar</button>
+        </div>
+
+        <div class="yonetim-listesi" id="div-yonetim-liste-alani" style="max-height: 480px;">
+          <!-- Öğrenciler Checkbox'lı halde buraya dolacak -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- SEKME 3: METİN HAVUZU -->
+  <!-- ========================================== -->
+  <div id="panel-sekme-icerik-metin" style="display:none;">
+    <div class="izgara">
+      <div class="kart">
+        <h3>➕ Havuza Yeni Metin Ekle</h3>
+        <div class="form-grup"><label>Metin Başlığı:</label><input type="text" id="txt-havuz-baslik"></div>
+        <div class="form-grup"><label>Metin İçeriği:</label><textarea id="txt-havuz-icerik" rows="5"></textarea></div>
+        <button class="btn-yesil" style="width:100%;" onclick="havuzaMetinEkle()">Kaydet</button>
+      </div>
+      <div class="kart">
+        <h3>🗑️ Kayıtlı Metinler</h3>
+        <div class="yonetim-listesi" id="div-metin-liste-alani" style="max-height:320px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- SEKME 4: 👑 ÖĞRETMEN YÖNETİMİ (SADECE ADMİN) -->
+  <!-- ========================================== -->
+  <div id="panel-sekme-icerik-admin" style="display:none;">
+    <div class="izgara">
+      <div class="kart">
+        <h3 style="color:#ca8a04;">➕ Yeni Öğretmen Tanımla</h3>
+        <div class="form-grup"><label>Öğretmen / Zümre Adı:</label><input type="text" id="txt-admin-ad" placeholder="Örn: Şükrü Balta"></div>
+        <div class="form-grup"><label>Giriş Kullanıcı Adı:</label><input type="text" id="txt-admin-kullanici" placeholder="Örn: sbalta"></div>
+        <div class="form-grup"><label>Giriş Şifresi:</label><input type="text" id="txt-admin-sifre" placeholder="Örn: klavye123"></div>
+        <button class="btn-yesil" style="width:100%;" onclick="yeniOgretmenTanimla()">Öğretmeni Kaydet</button>
+      </div>
+      <div class="kart">
+        <h3 style="color:#ca8a04;">👥 Kayıtlı Öğretmenler</h3>
+        <div class="yonetim-listesi" id="div-ogretmen-liste-alani" style="max-height:320px;"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ==========================================================================
+  // ⚠️ GERÇEK FİREBASE BİLGİLERİNİZİ BURAYA YAPIŞTIRIN
+  // ==========================================================================
+  const firebaseConfig = {
+  apiKey: "AIzaSyBvutaI3cB91rBIaK_S-c653SjzLt7_0sc",
+  authDomain: "klavyesinavsistemi-617b2.firebaseapp.com",
+  databaseURL: "https://klavyesinavsistemi-617b2-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "klavyesinavsistemi-617b2",
+  storageBucket: "klavyesinavsistemi-617b2.firebasestorage.app",
+  messagingSenderId: "1053784874157",
+  appId: "1:1053784874157:web:0ae6468e3103287d4a3a24"
+};
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  
+  let canliDinleyiciRef = null;
+  let raporKilidi = false;
+  let globalMetinler = {};
+  let tumArsivVerileri = {};
+  
+  let panelKalanSure = 0;
+  let panelInterval = null;
+  let sinavDurumu = "BEKLEMEDE"; 
+
+  const MASTER_KULLANICI = "admin";
+  const MASTER_SIFRE = "sivas58"; 
+  let aktifOgretmenAdi = "";
+
+  // Tarih Sabitleme
+  let d = new Date();
+  document.getElementById("txt-tarih").value = d.getDate() + "." + (d.getMonth()+1) + "." + d.getFullYear();
+
+  function sifreEnterKontrol(event) { if (event.key === "Enter") sistemeGirisYap(); }
+
+  // 🔒 ŞİFRE KONTROL VE YÖNLENDİRME
+  function sistemeGirisYap() {
+    let kull = document.getElementById("txt-auth-kullanici").value.trim();
+    let sifre = document.getElementById("txt-auth-sifre").value;
+    
+    if(kull === "" || sifre === "") { alert("Lütfen bilgileri giriniz!"); return; }
+
+    if(kull === MASTER_KULLANICI && sifre === MASTER_SIFRE) { 
+      aktifOgretmenAdi = "Zümre Başkanı";
+      document.getElementById("btn-sekme-admin").style.display = "inline-block"; // Admin sekmesini aç
+      arayuzuBaslat();
+    } else {
+      db.ref('ogretmenler/' + kull).once('value', function(snapshot) {
+        if(snapshot.exists() && snapshot.val().sifre === sifre) {
+          aktifOgretmenAdi = snapshot.val().ad;
+          arayuzuBaslat();
+        } else {
+          document.getElementById("lbl-auth-hata").style.display = "block";
+        }
+      });
+    }
+  }
+
+  function arayuzuBaslat() {
+    document.getElementById("ekran-auth").style.display = "none";
+    document.getElementById("ana-panel-ara_yuzu").style.display = "block";
+    veritabaniniYukle();
+    metinHavuzunuYukle();
+    canliTabloyuDinlemeyeBasla();
+    if(aktifOgretmenAdi === "Zümre Başkanı") ogretmenListesiniDoldur();
+  }
+
+  function sekmeDegistir(hedef) {
+    document.getElementById("btn-sekme-ana").classList.remove("aktif");
+    document.getElementById("btn-sekme-veri").classList.remove("aktif");
+    document.getElementById("btn-sekme-metin").classList.remove("aktif");
+    document.getElementById("btn-sekme-admin").classList.remove("aktif");
+    
+    document.getElementById("panel-sekme-icerik-ana").style.display = "none";
+    document.getElementById("panel-sekme-icerik-veri").style.display = "none";
+    document.getElementById("panel-sekme-icerik-metin").style.display = "none";
+    document.getElementById("panel-sekme-icerik-admin").style.display = "none";
+
+    if(hedef === 'ana') {
+      document.getElementById("btn-sekme-ana").classList.add("aktif");
+      document.getElementById("panel-sekme-icerik-ana").style.display = "block";
+    } else if(hedef === 'veri') {
+      document.getElementById("btn-sekme-veri").classList.add("aktif");
+      document.getElementById("panel-sekme-icerik-veri").style.display = "block";
+      yonetimListesiniDoldur();
+      arsivSilDropdownlariniDoldur();
+    } else if(hedef === 'metin') {
+      document.getElementById("btn-sekme-metin").classList.add("aktif");
+      document.getElementById("panel-sekme-icerik-metin").style.display = "block";
+      metinYonetimListesiniDoldur();
+    } else if(hedef === 'admin') {
+      document.getElementById("btn-sekme-admin").classList.add("aktif");
+      document.getElementById("panel-sekme-icerik-admin").style.display = "block";
+      ogretmenListesiniDoldur();
+    }
+  }
+
+  // ==========================================
+  // YÜKLEME VE DİNAMİK DROPDOWNLAR
+  // ==========================================
+  function veritabaniniYukle() {
+    db.ref('ogrenci_veritabani').on('value', function(snapshot) {
+      const cmb = document.getElementById("cmb-sinif");
+      const cmbYonetim = document.getElementById("cmb-yonetim-liste-sinif");
+      let eskiSecili = cmb.value; let eskiYonetimSecili = cmbYonetim.value;
+      cmb.innerHTML = ""; cmbYonetim.innerHTML = "<option value=''>-- Sınıf Seçiniz --</option>";
+      
+      let say = 0;
+      snapshot.forEach(child => {
+        let opt1 = document.createElement("option"); opt1.value = child.key; opt1.innerText = child.key;
+        let opt2 = document.createElement("option"); opt2.value = child.key; opt2.innerText = child.key;
+        cmb.appendChild(opt1); cmbYonetim.appendChild(opt2); say++;
+      });
+      
+      if(eskiSecili && snapshot.hasChild(eskiSecili)) cmb.value = eskiSecili;
+      if(eskiYonetimSecili && snapshot.hasChild(eskiYonetimSecili)) cmbYonetim.value = eskiYonetimSecili;
+
+      if(say > 0) { grupListesiniGuncelle(); yonetimListesiniDoldur(); }
+    });
+  }
+
+  function grupListesiniGuncelle() {
+    let seciliSinif = document.getElementById("cmb-sinif").value; if(!seciliSinif) return;
+    db.ref('grup_atama/' + seciliSinif).once('value', function(snapshot) {
+      let cmbG = document.getElementById("cmb-grup");
+      cmbG.innerHTML = '<option value="TÜMÜ">TÜMÜ (Tüm Sınıf Aynı Anda)</option>';
+      let gruplar = new Set();
+      snapshot.forEach(child => { if(child.val()) gruplar.add(child.val()); });
+      gruplar.forEach(gName => {
+        if(gName !== "TÜMÜ") { let opt = document.createElement("option"); opt.value = gName; opt.innerText = gName; cmbG.appendChild(opt); }
+      });
+    });
+  }
+
+  function metinHavuzunuYukle() {
+    db.ref('metin_havuzu').on('value', function(snapshot) {
+      globalMetinler = snapshot.val() || {};
+      const cmbM = document.getElementById("cmb-aktif-metin"); let eskiSecili = cmbM.value;
+      cmbM.innerHTML = '<option value="">-- Havuzdan Metin Seçiniz --</option>';
+      Object.keys(globalMetinler).forEach(k => { let opt = document.createElement("option"); opt.value = k; opt.innerText = k; cmbM.appendChild(opt); });
+      if(eskiSecili && globalMetinler[eskiSecili]) cmbM.value = eskiSecili;
+      aktifMetinOnizle();
+      if(document.getElementById("panel-sekme-icerik-metin").style.display === "block") metinYonetimListesiniDoldur();
+    });
+  }
+
+  function aktifMetinOnizle() {
+    let s = document.getElementById("cmb-aktif-metin").value;
+    document.getElementById("div-metin-onizleme").innerText = s ? globalMetinler[s] : "Metin seçilmedi.";
+  }
+
+  // ==========================================
+  // 👑 ÖĞRETMEN YÖNETİM MODÜLÜ
+  // ==========================================
+  function yeniOgretmenTanimla() {
+    let ad = document.getElementById("txt-admin-ad").value.trim();
+    let kull = document.getElementById("txt-admin-kullanici").value.trim().replace(/[.#$\[\]]/g, "-");
+    let sifre = document.getElementById("txt-admin-sifre").value;
+    if(!ad || !kull || !sifre) { alert("Tüm bilgileri eksiksiz doldurun!"); return; }
+
+    db.ref('ogretmenler/' + kull).set({ ad: ad, sifre: sifre }).then(() => {
+      alert(`✔ ${ad} sisteme başarıyla eklendi!`);
+      document.getElementById("txt-admin-ad").value = "";
+      document.getElementById("txt-admin-kullanici").value = "";
+      document.getElementById("txt-admin-sifre").value = "";
+      ogretmenListesiniDoldur();
+    });
+  }
+
+  function ogretmenListesiniDoldur() {
+    const listeAlani = document.getElementById("div-ogretmen-liste-alani");
+    listeAlani.innerHTML = "";
+    db.ref('ogretmenler').once('value', function(snapshot) {
+      if(!snapshot.exists()) { listeAlani.innerHTML = "<p style='color:#64748b; padding:10px;'>Kayıtlı öğretmen bulunmuyor.</p>"; return; }
+      snapshot.forEach(child => {
+        let kull = child.key; let veriler = child.val();
+        let div = document.createElement("div"); div.className = "yonetim-satir";
+        div.innerHTML = `
+          <div><strong>${veriler.ad}</strong> <br><small style="color:#64748b;">Kullanıcı Adı: ${kull} | Şifre: ${veriler.sifre}</small></div>
+          <button class="btn-kirmizi" style="padding:4px 10px; font-size:0.8rem;" onclick="ogretmenSil('${kull}')">Sil</button>
+        `;
+        listeAlani.appendChild(div);
+      });
+    });
+  }
+
+  function ogretmenSil(kull) {
+    if(confirm(`"${kull}" kullanıcı adlı öğretmeni silmek istediğinize emin misiniz?`)) {
+      db.ref('ogretmenler/' + kull).remove().then(() => { alert("Öğretmen silindi."); ogretmenListesiniDoldur(); });
+    }
+  }
+
+  // ==========================================
+  // SINAV AKIŞ VE SÜRE YÖNETİMİ
+  // ==========================================
+  function alistirmaModunuAc() {
+    clearInterval(panelInterval); sinavDurumu = "BEKLEMEDE"; raporKilidi = false; 
+    document.getElementById("lbl-mod-adi").innerText = "SERBEST ALIŞTIRMA MODU AKTİF";
+    document.getElementById("lbl-panel-kronometre").innerText = "Kalan Süre: Alıştırmada";
+    document.getElementById("btn-ana-baslat").innerText = "🚀 Sınavı Başlat";
+    let cls = document.getElementById("cmb-sinif").value; let grp = document.getElementById("cmb-grup").value; let trh = document.getElementById("txt-tarih").value;
+    db.ref('merkezi_komut').set({ komut: "ALISTIRMA_MODU", aktifSinif: cls, aktifGrup: grp, aktifTarih: trh });
+  }
+
+  function sinaviBaslat() {
+    let mKey = document.getElementById("cmb-aktif-metin").value;
+    if(!mKey) { alert("Lütfen havuzdan bir sınav metni seçiniz!"); return; }
+
+    if(sinavDurumu === "BEKLEMEDE" || sinavDurumu === "BITTI") { panelKalanSure = parseInt(document.getElementById("txt-sure").value); }
+    
+    sinavDurumu = "AKIYOR"; raporKilidi = false; 
+    document.getElementById("lbl-mod-adi").innerText = "RESMİ SINAV MODU (SÜRE AKIYOR)";
+    document.getElementById("btn-ana-baslat").innerText = "🔄 Sınav Akıyor";
+
+    clearInterval(panelInterval);
+    panelInterval = setInterval(function() {
+      panelKalanSure--;
+      document.getElementById("lbl-panel-kronometre").innerText = "Kalan Süre: " + panelKalanSure + " sn";
+      if(panelKalanSure <= 0) {
+        clearInterval(panelInterval); sinavDurumu = "BITTI";
+        document.getElementById("lbl-mod-adi").innerText = "SINAV SÜRESİ DOLDU";
+        document.getElementById("lbl-panel-kronometre").innerText = "SÜRE BİTTİ";
+        document.getElementById("btn-ana-baslat").innerText = "🚀 Sınavı Başlat (Yeni Hak)";
+      }
+    }, 1000);
+
+    db.ref('merkezi_komut').set({
+      komut: "BASLAT", aktifSinif: document.getElementById("cmb-sinif").value, aktifGrup: document.getElementById("cmb-grup").value, aktifTarih: document.getElementById("txt-tarih").value, 
+      sinavMetni: globalMetinler[mKey], sure: panelKalanSure, ceza: parseInt(document.getElementById("txt-ceza").value), tetikleyici: Math.random()
+    });
+  }
+
+  function sinaviDurdur() {
+    if(sinavDurumu !== "AKIYOR") return;
+    clearInterval(panelInterval); sinavDurumu = "DURDURULDU"; raporKilidi = true; 
+    document.getElementById("lbl-mod-adi").innerText = "🔒 SINAV DURDURULDU (VERİLER SABİTLENDİ)";
+    document.getElementById("lbl-panel-kronometre").innerText = "🛑 DURDURULDU (" + panelKalanSure + " sn)";
+    document.getElementById("btn-ana-baslat").innerText = "▶️ Kaldığı Yerden Devam Ettir";
+    db.ref('merkezi_komut').update({ komut: "DURDUR" });
+  }
+
+  function canliTabloyuDinlemeyeBasla() {
+    if(canliDinleyiciRef) { canliDinleyiciRef.off(); }
+    canliDinleyiciRef = db.ref('canli_sinif');
+    canliDinleyiciRef.on('value', function(snapshot) {
+      tumArsivVerileri = snapshot.val() || {}; // Arşiv verilerini canlı canlı yakala
+      if(document.getElementById("panel-sekme-icerik-veri").style.display === "block") { arsivSilDropdownlariniDoldur(); }
+
+      if(raporKilidi) return;
+      const tbody = document.getElementById("canli-tablo-vucut"); tbody.innerHTML = ""; let kayitVarmi = false;
+      snapshot.forEach(child => {
+        let v = child.val(); kayitVarmi = true; let tr = document.createElement("tr");
+        if(v.guvenlik_uyari && v.guvenlik_uyari !== "Temiz") tr.className = "alarm";
+
+        let etiketSinifi = "st-bekliyor";
+        if(v.durum.includes("Sınavda") || v.durum.includes("Girdi")) etiketSinifi = "st-aktif";
+        if(v.durum.includes("Tamamladı") || v.durum.includes("Bitti")) etiketSinifi = "st-bitti";
+        if(v.durum.includes("Çıkış")) etiketSinifi = "st-cikis";
+
+        tr.innerHTML = `<td><strong>${v.ad}</strong></td><td>${v.sinif}</td><td><span style="background:#f1f5f9; padding:2px 6px; border-radius:4px;">${v.grup || "TÜMÜ"}</span></td><td><span class="durum-etiket ${etiketSinifi}">${v.durum}</span></td><td>${v.h1 || "-"} <br><small style="color:#64748b">${v.h1_detay || ""}</small></td><td>${v.h2 || "-"} <br><small style="color:#64748b">${v.h2_detay || ""}</small></td><td style="color:#2563eb; font-weight:bold; font-size:1.1rem;">${v.secilen || "-"}</td><td>${v.guvenlik_uyari === "Temiz" ? "🟢 Güvenli" : v.guvenlik_uyari}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      if(!kayitVarmi) { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#94a3b8;">Şu an canlı derste bağlı aktif öğrenci bulunmuyor...</td></tr>`; }
+    });
+  }
+
+  // ==========================================
+  // 🗄️ ESKİ ARŞİV TEMİZLEME MOTORU
+  // ==========================================
+  function arsivSilDropdownlariniDoldur() {
+    const cSinif = document.getElementById("cmb-arsiv-sil-sinif");
+    let seciliSinif = cSinif.value; let siniflar = new Set();
+    Object.keys(tumArsivVerileri).forEach(key => { if(tumArsivVerileri[key].sinif) siniflar.add(tumArsivVerileri[key].sinif); });
+    cSinif.innerHTML = '<option value="">-- Sınıf Seçin --</option>';
+    siniflar.forEach(s => { cSinif.innerHTML += `<option value="${s}">${s}</option>`; });
+    if(seciliSinif && siniflar.has(seciliSinif)) cSinif.value = seciliSinif;
+    arsivSilTarihDoldur();
+  }
+
+  function arsivSilTarihDoldur() {
+    const cSinif = document.getElementById("cmb-arsiv-sil-sinif").value;
+    const cTarih = document.getElementById("cmb-arsiv-sil-tarih");
+    let seciliTarih = cTarih.value; let tarihler = new Set();
+    if(cSinif) { Object.keys(tumArsivVerileri).forEach(key => { if(tumArsivVerileri[key].sinif === cSinif && tumArsivVerileri[key].tarih) { tarihler.add(tumArsivVerileri[key].tarih); } }); }
+    cTarih.innerHTML = '<option value="">-- Tarih Seçin --</option>';
+    tarihler.forEach(t => { cTarih.innerHTML += `<option value="${t}">${t}</option>`; });
+    if(seciliTarih && tarihler.has(seciliTarih)) cTarih.value = seciliTarih;
+  }
+
+  function seciliArsiviKaliciSil() {
+    let fSinif = document.getElementById("cmb-arsiv-sil-sinif").value;
+    let fTarih = document.getElementById("cmb-arsiv-sil-tarih").value;
+    if(!fSinif || !fTarih) { alert("Lütfen silinecek Arşivin Sınıf ve Tarihini seçin!"); return; }
+    
+    if(confirm(`🚨 DİKKAT! ${fSinif} sınıfının ${fTarih} tarihindeki TÜM sınav arşivi kalıcı olarak silinecektir. Onaylıyor musunuz?`)) {
+      let silinecekler = {};
+      Object.keys(tumArsivVerileri).forEach(key => {
+        if(tumArsivVerileri[key].sinif === fSinif && tumArsivVerileri[key].tarih === fTarih) {
+          silinecekler[key] = null; 
+        }
+      });
+      db.ref('canli_sinif').update(silinecekler).then(() => {
+        alert("Seçili arşiv veritabanından kalıcı olarak silindi!");
+        arsivSilDropdownlariniDoldur();
+      });
+    }
+  }
+
+  // ==========================================
+  // SINIF, TXT YÜKLEME VE GRUP BÖLME YÖNETİMİ
+  // ==========================================
+  function dosyaOku(event) {
+    const file = event.target.files[0]; if (!file) return;
+    let sinifAdi = file.name.replace('.txt', '').toUpperCase(); const reader = new FileReader();
+    reader.onload = function(e) {
+      let satirlar = e.target.result.split('\n'); let ogrenciler = [];
+      satirlar.forEach(s => { if(s.trim().length > 0) ogrenciler.push(s.trim()); });
+      db.ref('ogrenci_veritabani/' + sinifAdi).set(ogrenciler);
+      document.getElementById("durum-txt").innerText = `✅ "${sinifAdi}" listesi yüklendi!`; setTimeout(() => { document.getElementById("durum-txt").innerText = ""; }, 3000);
+    }; reader.readAsText(file);
+  }
+
+  function ogrenciEkle() {
+    let sinif = document.getElementById("txt-yonetim-sinif").value.trim().toUpperCase(); let ogrenci = document.getElementById("txt-yonetim-ogrenci").value.trim();
+    if(!sinif || !ogrenci) { alert("Eksik bilgi!"); return; }
+    db.ref('ogrenci_veritabani/' + sinif).once('value', function(snapshot) {
+      let l = snapshot.val() || [];
+      if(!l.includes(ogrenci)) { l.push(ogrenci); db.ref('ogrenci_veritabani/' + sinif).set(l).then(() => { alert("Öğrenci eklendi!"); document.getElementById("txt-yonetim-ogrenci").value = ""; yonetimListesiniDoldur(); }); } else { alert("Öğrenci zaten var!"); }
+    });
+  }
+
+  function yonetimListesiniDoldur() {
+    let seciliSinif = document.getElementById("cmb-yonetim-liste-sinif").value; const listeAlani = document.getElementById("div-yonetim-liste-alani"); listeAlani.innerHTML = ""; if(!seciliSinif) return;
+    db.ref('ogrenci_veritabani/' + seciliSinif).once('value', function(snapshot) {
+      let ogrenciler = snapshot.val() || [];
+      db.ref('grup_atama/' + seciliSinif).once('value', function(grupSnapshot) {
+        let gruplar = grupSnapshot.val() || {};
+        if(ogrenciler.length === 0) { listeAlani.innerHTML = "Sınıf listesi boş."; return; }
+        ogrenciler.forEach((ogr, indeks) => {
+          let oGrup = gruplar[ogr] || "TÜMÜ";
+          let div = document.createElement("div"); div.className = "yonetim-satir";
+          div.innerHTML = `<div style="display:flex; align-items:center;"><input type="checkbox" class="chk-ogr-yonetim chk-ogr" value="${ogr}"><span><strong>${ogr}</strong> <small style="color:#ea580c; margin-left:10px;">[${oGrup}]</small></span></div><button class="btn-kirmizi" style="padding:4px 10px; font-size:0.8rem;" onclick="ogrenciSil('${seciliSinif}', ${indeks}, '${ogr}')">Sil</button>`;
+          listeAlani.appendChild(div);
+        });
+      });
+    });
+  }
+
+  function secililereGrupAta(grupAdi) {
+    let seciliSinif = document.getElementById("cmb-yonetim-liste-sinif").value; if(!seciliSinif) { alert("Sınıf seçin!"); return; }
+    let chks = document.querySelectorAll(".chk-ogr-yonetim:checked"); if(chks.length === 0) { alert("Öğrenci işaretleyin!"); return; }
+    chks.forEach(c => { let ogrName = c.value; if(grupAdi === "TÜMÜ") { db.ref('grup_atama/' + seciliSinif + '/' + ogrName).remove(); } else { db.ref('grup_atama/' + seciliSinif + '/' + ogrName).set(grupAdi); } });
+    alert("Grup atamaları yapıldı!"); yonetimListesiniDoldur(); 
+  }
+
+  function ogrenciSil(sinif, indeks, ogrAdi) {
+    if(confirm("Silinsin mi?")) { db.ref('ogrenci_veritabani/' + sinif).once('value', function(snapshot) { let liste = snapshot.val() || []; liste.splice(indeks, 1); if(liste.length === 0) { db.ref('ogrenci_veritabani/' + sinif).remove(); db.ref('grup_atama/' + sinif).remove(); } else { db.ref('ogrenci_veritabani/' + sinif).set(liste); db.ref('grup_atama/' + sinif + '/' + ogrAdi).remove(); } yonetimListesiniDoldur(); }); }
+  }
+
+  // ==========================================
+  // METİN HAVUZU YÖNETİMİ
+  // ==========================================
+  function havuzaMetinEkle() {
+    let baslik = document.getElementById("txt-havuz-baslik").value.trim(); let icerik = document.getElementById("txt-havuz-icerik").value.trim();
+    if(!baslik || !icerik) return; db.ref('metin_havuzu/' + baslik.replace(/[.#$\[\]]/g, "-")).set(icerik).then(() => { alert("Metin eklendi!"); document.getElementById("txt-havuz-baslik").value = ""; document.getElementById("txt-havuz-icerik").value = ""; });
+  }
+
+  function metinYonetimListesiniDoldur() {
+    const listeAlani = document.getElementById("div-metin-liste-alani"); listeAlani.innerHTML = "";
+    if(Object.keys(globalMetinler).length === 0) return;
+    Object.keys(globalMetinler).forEach(k => { let div = document.createElement("div"); div.className = "yonetim-satir"; div.innerHTML = `<div><strong>${k}</strong></div><button class="btn-kirmizi" style="padding:4px 10px; font-size:0.8rem;" onclick="metinHavuzundanSil('${k}')">Sil</button>`; listeAlani.appendChild(div); });
+  }
+
+  function metinHavuzundanSil(k) { if(confirm("Silmek istiyor musunuz?")) db.ref('metin_havuzu/' + k).remove(); }
+
+  // ==========================================
+  // YASAL KANITLI RESMİ WORD TUTANAĞI ÜRETİMİ
+  // ==========================================
+  function resmiWordTutanakUret() {
+    let fSinif = document.getElementById("cmb-sinif").value; let fGrup = document.getElementById("cmb-grup").value; let fTarih = document.getElementById("txt-tarih").value;
+    db.ref('canli_sinif').once('value', function(snapshot) {
+      let kayitVar = false;
+      let htmlIcerik = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><style>body { font-family: 'Times New Roman', serif; font-size: 12pt; } table { width: 100%; border-collapse: collapse; margin-top:15px; } th, td { border: 1px solid #000; padding: 6px 10px; font-size: 10pt; } th { background-color: #f2f2f2; font-weight: bold; text-align:center; }</style></head><body><div style='text-align:center; font-weight:bold;'>T.C.<br>MİLLÎ EĞİTİM BAKANLIĞI<br>KLAVYE TEKNİKLERİ DERSİ RESMİ SINAV SONUÇ TUTANAĞI</div><br><p><b>Sınıf:</b> ${fSinif} | <b>Grup:</b> ${fGrup} | <b>Sınav Tarihi:</b> ${fTarih} | <b>Öğretmen:</b> ${aktifOgretmenAdi}</p><table><thead><tr><th>No</th><th>Öğrenci Adı Soyadı</th><th>Sınıf/Grup</th><th>1. Sınav Hakkı</th><th>2. Sınav Hakkı</th><th>Resmi Başarı Notu</th></tr></thead><tbody>`;
+      let sayac = 1; let detayArsivHtml = "<br><br><h2 style='page-break-before:always; border-bottom:2px solid #000;'>📄 ÖĞRENCİLERİN YAZDIĞI METİNLERİN YASAL ARŞİVİ</h2>";
+      
+      snapshot.forEach(child => {
+        let v = child.val();
+        // Sadece ekranda seçili Sınıf ve Tarihe uyanları tutanağa bas!
+        if(v.sinif === fSinif && v.tarih === fTarih) {
+          kayitVar = true;
+          htmlIcerik += `<tr><td style='text-align:center;'>${sayac}</td><td><b>${v.ad}</b></td><td>${v.sinif} (${v.grup || "TÜM"})</td><td>${v.h1_detay || v.h1}</td><td>${v.h2_detay || v.h2}</td><td style='text-align:center; background:#f2f2f2;'><b>${v.secilen}</b></td></tr>`;
+          detayArsivHtml += `<div style='margin-top:25px; border-top:1px dashed #000; padding-top:10px; page-break-inside:avoid;'><h3>Sıra ${sayac}: ${v.ad} - İnceleme Kağıdı</h3><p><b>Seçilen Sonuç:</b> ${v.secilen} | <b>Güvenlik:</b> ${v.guvenlik_uyari || "Temiz"}</p><p><b>1. Hakta Yazdığı Metin:</b></p><div style='background:#f9f9f9; padding:8px; font-family:monospace; border:1px solid #ddd;'>${v.h1_metin && v.h1_metin !== "-" ? v.h1_metin : "[Metin Yok]"}</div><p><b>2. Hakta Yazdığı Metin:</b></p><div style='background:#f9f9f9; padding:8px; font-family:monospace; border:1px solid #ddd;'>${v.h2_metin && v.h2_metin !== "-" ? v.h2_metin : "[Metin Yok]"}</div></div>`;
+          sayac++;
+        }
+      });
+      if(!kayitVar) { alert("İndirilecek sınav verisi bulunamadı!"); return; }
+      htmlIcerik += `</tbody></table><br><div style='float:right; text-align:center; font-weight:bold; margin-top:30px; width:200px;'><br>${aktifOgretmenAdi}<br>Ders Öğretmeni<br>İmza</div>`;
+      htmlIcerik += detayArsivHtml + "</body></html>";
+      let blob = new Blob(['\ufeff' + htmlIcerik], { type: 'application/msword' });
+      let url = URL.createObjectURL(blob); let a = document.createElement('a'); a.href = url; a.download = `Resmi_Tutanak_${fSinif}_${fTarih.replace(/\./g, '_')}.doc`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+  }
+</script>
+</body>
+</html>
